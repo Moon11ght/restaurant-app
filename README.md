@@ -1,4 +1,54 @@
-# Deployment Guide
+# Green & Tasty — Restaurant Management Platform
+
+A full-stack restaurant management application developed as a team project during **EPAM IT Marathon 6.0 (2026)**. The platform supports table reservations, menu browsing, individual and group pre-orders, customer accounts, waiter workflows, and restaurant management.
+
+## My contributions
+
+My main feature was **Group Pre-Order Management (Owner Flow)**, implemented across the backend and frontend with AI-assisted development in Visual Studio Code.
+
+### Backend — C# / .NET
+
+- Implemented REST API endpoints for retrieving group participants, their carts, submission states, and totals.
+- Implemented retrieval of the reservation owner's guest session ID.
+- Implemented consolidated pre-order submission: collect submitted carts, merge matching dishes, and update order and group reservation statuses.
+- Implemented guest-session removal and returning the updated group snapshot and totals.
+- Worked with owner-only authorization, request validation, error handling, and DynamoDB-backed services.
+
+### Frontend — Angular / TypeScript
+
+- Developed the responsive Owner Review page and reusable participant cards.
+- Integrated group pre-order endpoints using an Angular HTTP service and managed reactive state with signals and computed values.
+- Displayed submitted carts as a consolidated pre-order, with calculated totals, submission states, confirmation dialogs, and loading/error states.
+- Implemented background synchronization every 15 seconds using RxJS, including manual refresh, stale-data handling, and prevention of overlapping polling requests.
+- Implemented guest removal with confirmation and automatic updates to participants and totals.
+
+### Integration and deployment
+
+- Worked with the group pre-order API integration, provided automated test cases, and local development tools.
+- Worked with Docker, AWS Syndicate backend deployment, and Angular frontend builds for S3 and CloudFront.
+
+## Technology stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | Angular, TypeScript, RxJS, SCSS |
+| Backend | C#, .NET, REST API |
+| Database | Amazon DynamoDB |
+| Cloud | AWS Lambda, API Gateway, Cognito, S3, CloudFront |
+| Infrastructure and deployment | Terraform, AWS Syndicate, Docker |
+| Testing | .NET backend tests, Angular/Jasmine frontend tests |
+
+## Project structure
+
+| Directory | Purpose |
+| --- | --- |
+| [`backend/restaurant-backend-app`](backend/restaurant-backend-app) | Backend services, API handlers and tests |
+| [`frontend/restaurant-frontend-app`](frontend/restaurant-frontend-app) | Angular application and frontend tests |
+| [`infra/terraform`](infra/terraform) | Shared AWS infrastructure |
+
+---
+
+## Deployment Guide
 
 This repo uses three deployment tracks:
 
@@ -6,7 +56,7 @@ This repo uses three deployment tracks:
 - AWS Syndicate for the backend application under `backend/restaurant-backend-app`
 - Angular build artifacts synced to the frontend S3 bucket under `frontend/restaurant-frontend-app`
 
-## Prerequisites
+### Prerequisites
 
 Install the tools below on your machine:
 
@@ -17,7 +67,7 @@ Install the tools below on your machine:
 - AWS Syndicate (`pip install aws-syndicate`) (https://github.com/epam/aws-syndicate)
 - Node.js 22.x with npm (https://nodejs.org/en/download/archive/v22.0.0)
 
-## Deployment order
+### Deployment order
 
 Use this order:
 
@@ -27,7 +77,7 @@ Use this order:
 
 Terraform then provisions or updates the shared AWS foundation, including the frontend S3 bucket and CloudFront distribution. Syndicate packages and deploys the backend application stack. After that, build the Angular app with the correct backend URL and sync it to S3.
 
-## 1. Deploy Terraform infrastructure
+### 1. Deploy Terraform infrastructure
 
 Terraform manages the shared infrastructure resources in `infra/terraform`.
 
@@ -99,7 +149,7 @@ aws s3api put-public-access-block \
 		"BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
 ```
 
-### After bucket creation
+#### After bucket creation
 ```bash
 cd ../../infra/terraform
 terraform init
@@ -109,7 +159,7 @@ terraform plan
 terraform apply -auto-approve
 ```
 
-## 2. Deploy the backend with Syndicate
+### 2. Deploy the backend with Syndicate
 
 The backend app is deployed from `backend/restaurant-backend-app`.
 
@@ -150,7 +200,7 @@ For an incremental update instead of a full deploy, run the matching command for
 syndicate update
 ```
 
-## 3. Deploy the frontend
+### 3. Deploy the frontend
 
 This section describes the manual deployment flow. It does not use GitHub Actions.
 
@@ -162,7 +212,7 @@ Terraform creates and configures everything needed for frontend hosting:
 
 You do not need to configure the bucket manually after `terraform apply`. The manual part is only building the frontend and uploading the files to S3.
 
-### 3.1 Get the backend URL
+#### 3.1 Get the backend URL
 
 Use the deployed API Gateway base URL as `BACKEND_URL`. Example:
 
@@ -194,7 +244,7 @@ API_ID=$(aws apigateway get-rest-apis --region us-west-2 --query "items[?name=='
 export BACKEND_URL="https://$API_ID.execute-api.us-west-2.amazonaws.com/develop"
 ```
 
-### 3.2 Build the production bundle
+#### 3.2 Build the production bundle
 
 From the frontend app directory, install dependencies and build:
 
@@ -206,7 +256,7 @@ npm run build
 
 The build process generates `src/environments/environment.production.ts` automatically from `BACKEND_URL` and writes the production bundle to `dist/restaurant-frontend-app/browser`.
 
-### 3.3 Upload the bundle to S3
+#### 3.3 Upload the bundle to S3
 
 Sync the built files to the frontend bucket:
 
@@ -216,7 +266,7 @@ aws s3 sync dist/restaurant-frontend-app/browser s3://restaurant-frontend-$ACCOU
 
 The `--delete` flag removes files in S3 that no longer exist in the local build output.
 
-### 3.4 Get the frontend URL
+#### 3.4 Get the frontend URL
 
 Get the CloudFront domain name from Terraform:
 
@@ -234,7 +284,7 @@ https://dxxxxxxxxxxxx.cloudfront.net
 
 CloudFront does not provide a fixed public IP you should use. Use the distribution domain name instead.
 
-## Clean up all resources
+### Clean up all resources
 
 Use the reverse order of deployment:
 
@@ -244,7 +294,7 @@ Use the reverse order of deployment:
 4. Remove the Terraform state bucket
 5. Remove the Syndicate artifacts bucket
 
-### Remove frontend files from S3
+#### Remove frontend files from S3
 
 The frontend bucket must be empty before Terraform can destroy it.
 
@@ -254,7 +304,7 @@ aws s3 rm s3://restaurant-frontend-$ACCOUNT_ID/ --recursive
 
 If you are not using the shared training account, replace the bucket name with your own account-specific frontend bucket.
 
-### Clean up backend resources with Syndicate
+#### Clean up backend resources with Syndicate
 
 From the backend project directory, use the same Syndicate configuration and run:
 
@@ -274,7 +324,7 @@ syndicate clean
 
 This removes the backend resources that Syndicate deployed into the AWS account.
 
-### Destroy Terraform-managed infrastructure
+#### Destroy Terraform-managed infrastructure
 
 After the frontend bucket is empty and the backend resources are removed, destroy the shared infrastructure:
 
@@ -285,13 +335,13 @@ terraform destroy -auto-approve
 
 This removes the frontend S3 bucket, CloudFront distribution, and the rest of the infrastructure managed in `infra/terraform`.
 
-### Clear versioned bucket
+#### Clear versioned bucket
 
 S3 bucket for storing terraform state have versioning configured. In order to delete it you must empty all versions created for s3 object.
 
 - Go to **S3** select **restaurant-terraform-state-$ACCOUNT_ID** → **Empty Bucket**
 
-### Remove the Terraform state bucket
+#### Remove the Terraform state bucket
 
 The Terraform state bucket is configured in `infra/terraform/backend.tf` and is not deleted by `terraform destroy`. Empty it first and then delete it manually:
 
@@ -299,7 +349,7 @@ The Terraform state bucket is configured in `infra/terraform/backend.tf` and is 
 aws s3api delete-bucket --bucket restaurant-terraform-state-$ACCOUNT_ID --region us-west-2
 ```
 
-### Remove the Syndicate artifacts bucket
+#### Remove the Syndicate artifacts bucket
 
 The Syndicate deploy target bucket is not managed by Terraform in this repo. If you also want to delete that bucket, empty it first and then remove it manually:
 
